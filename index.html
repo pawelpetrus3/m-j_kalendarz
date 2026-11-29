@@ -1,0 +1,2714 @@
+<!DOCTYPE html>
+<html lang="pl" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planer & Kalendarz (Offline + Dysk Google)</title>
+    <style>
+        /* ==========================================================================
+           ZMIENNE KOLORYSTYCZNE I MOTYWY (JASNY / CIEMNY) - 100% OFFLINE
+           ========================================================================== */
+        :root {
+            --bg-body: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-header: rgba(255, 255, 255, 0.88);
+            --bg-subtle: #f1f5f9;
+            --bg-subtle-hover: #e2e8f0;
+            --bg-muted-cell: rgba(248, 250, 252, 0.65);
+            --border-color: #e2e8f0;
+            --border-light: #f1f5f9;
+            --text-main: #0f172a;
+            --text-secondary: #334155;
+            --text-muted: #64748b;
+            --text-faint: #94a3b8;
+
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --primary-light: #eef2ff;
+            --primary-text: #4f46e5;
+            --primary-ring: rgba(79, 70, 229, 0.22);
+
+            --holiday-bg: rgba(255, 241, 242, 0.65);
+            --holiday-pill-bg: #ffe4e6;
+            --holiday-pill-text: #be123c;
+            --holiday-pill-border: #fecdd3;
+
+            --shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
+            --shadow-xl: 0 20px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.08);
+        }
+
+        html.dark {
+            --bg-body: #020617;
+            --bg-card: #0f172a;
+            --bg-header: rgba(15, 23, 42, 0.88);
+            --bg-subtle: #1e293b;
+            --bg-subtle-hover: #334155;
+            --bg-muted-cell: rgba(2, 6, 23, 0.5);
+            --border-color: #1e293b;
+            --border-light: rgba(30, 41, 59, 0.75);
+            --text-main: #f8fafc;
+            --text-secondary: #e2e8f0;
+            --text-muted: #94a3b8;
+            --text-faint: #64748b;
+
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --primary-light: rgba(49, 46, 129, 0.35);
+            --primary-text: #818cf8;
+            --primary-ring: rgba(99, 102, 241, 0.28);
+
+            --holiday-bg: rgba(76, 5, 25, 0.28);
+            --holiday-pill-bg: rgba(136, 19, 55, 0.55);
+            --holiday-pill-text: #fda4af;
+            --holiday-pill-border: rgba(159, 18, 57, 0.7);
+
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.6);
+        }
+
+        /* ==========================================================================
+           RESET I PODSTAWY
+           ========================================================================== */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }
+
+        button, input, textarea {
+            font-family: inherit;
+            color: inherit;
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            background: transparent;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.7); }
+
+        /* ==========================================================================
+           NAGŁÓWEK (HEADER)
+           ========================================================================== */
+        .app-header {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            background-color: var(--bg-header);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .header-inner {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 0 1rem;
+            height: 4rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-shrink: 0;
+        }
+
+        .brand-logo {
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 0.75rem;
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(79, 70, 229, 0.25);
+        }
+
+        .brand-text { display: none; }
+        @media (min-width: 640px) {
+            .header-inner { padding: 0 1.5rem; }
+            .brand-text { display: block; }
+        }
+
+        .brand-title {
+            font-size: 1.125rem;
+            font-weight: 700;
+            line-height: 1.1;
+            color: var(--text-main);
+        }
+
+        .brand-subtitle {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        /* Wyszukiwarka */
+        .search-wrapper {
+            position: relative;
+            flex: 1;
+            max-width: 24rem;
+        }
+
+        .search-box {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 0.85rem;
+            color: var(--text-faint);
+            pointer-events: none;
+            display: flex;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 0.5rem 2.25rem 0.5rem 2.5rem;
+            background-color: var(--bg-subtle);
+            border: 1px solid transparent;
+            border-radius: 0.75rem;
+            font-size: 0.875rem;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .search-input:focus {
+            background-color: var(--bg-card);
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-ring);
+        }
+
+        .clear-search-btn {
+            position: absolute;
+            right: 0.5rem;
+            padding: 0.25rem;
+            color: var(--text-muted);
+            display: flex;
+            border-radius: 0.5rem;
+        }
+
+        .search-results {
+            position: absolute;
+            left: 0;
+            right: 0;
+            margin-top: 0.5rem;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 1rem;
+            box-shadow: var(--shadow-xl);
+            max-height: 20rem;
+            overflow-y: auto;
+            z-index: 50;
+        }
+
+        .search-result-item {
+            padding: 0.75rem 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            cursor: pointer;
+            border-bottom: 1px solid var(--border-light);
+        }
+        .search-result-item:last-child { border-bottom: none; }
+        .search-result-item:hover { background-color: var(--bg-subtle); }
+
+        /* Przyciski w nagłówku */
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            flex-shrink: 0;
+        }
+
+        .btn-primary {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            background-color: var(--primary);
+            color: #ffffff;
+            padding: 0.5rem 0.85rem;
+            border-radius: 0.75rem;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        .btn-primary:hover { background-color: var(--primary-hover); }
+        .btn-primary:active { transform: scale(0.97); }
+
+        .btn-primary-label { display: none; }
+        @media (min-width: 768px) { .btn-primary-label { display: inline; } }
+
+        .btn-icon-box {
+            padding: 0.55rem;
+            border-radius: 0.75rem;
+            background-color: var(--bg-subtle);
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s;
+        }
+        .btn-icon-box:hover { background-color: var(--bg-subtle-hover); }
+
+        .btn-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.45rem 0.7rem;
+            border-radius: 0.75rem;
+            background-color: var(--bg-subtle);
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            font-weight: 600;
+            transition: background-color 0.2s, color 0.2s;
+        }
+        .btn-pill:hover {
+            background-color: var(--bg-subtle-hover);
+            color: var(--text-main);
+        }
+        .btn-pill.syncing svg {
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .btn-pill-label { display: none; }
+        @media (min-width: 920px) { .btn-pill-label { display: inline; } }
+
+        .readonly-banner {
+            background: linear-gradient(90deg, rgba(79, 70, 229, 0.14), rgba(14, 165, 233, 0.14));
+            border-bottom: 1px solid var(--border-color);
+            padding: 0.55rem 1rem;
+            font-size: 0.8rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+
+        html.dark .icon-sun { display: none; }
+        html:not(.dark) .icon-moon { display: none; }
+
+        /* ==========================================================================
+           GŁÓWNY UKŁAD STRONY (MAIN + SIDEBAR)
+           ========================================================================== */
+        .main-container {
+            flex: 1;
+            max-width: 1280px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 1.5rem 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        @media (min-width: 640px) { .main-container { padding: 1.5rem; } }
+        @media (min-width: 1024px) {
+            .main-container {
+                flex-direction: row;
+                align-items: flex-start;
+            }
+        }
+
+        .calendar-card {
+            flex: 1;
+            min-width: 0;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 1rem;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .calendar-toolbar {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .nav-group {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+        }
+
+        .btn-today {
+            padding: 0.4rem 0.85rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            border-radius: 0.75rem;
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            transition: background-color 0.15s;
+        }
+        .btn-today:hover { background-color: var(--bg-subtle); }
+
+        .nav-arrows {
+            display: flex;
+            align-items: center;
+            background-color: var(--bg-subtle);
+            border-radius: 0.75rem;
+            padding: 0.15rem;
+        }
+
+        .nav-arrow-btn {
+            padding: 0.35rem;
+            border-radius: 0.55rem;
+            color: var(--text-secondary);
+            display: flex;
+        }
+        .nav-arrow-btn:hover { background-color: var(--bg-card); }
+
+        .period-label {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-left: 0.25rem;
+        }
+
+        .view-switcher {
+            display: flex;
+            align-items: center;
+            background-color: var(--bg-subtle);
+            padding: 0.25rem;
+            border-radius: 0.75rem;
+        }
+
+        .view-btn {
+            padding: 0.35rem 0.75rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            border-radius: 0.55rem;
+            color: var(--text-muted);
+        }
+        .view-btn:hover { color: var(--text-main); }
+        .view-btn.active {
+            background-color: var(--bg-card);
+            color: var(--text-main);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .calendar-body {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 540px;
+        }
+
+        /* ==========================================================================
+           WIDOK MIESIĘCZNY (SIATKA)
+           ========================================================================== */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+        }
+
+        .weekday-header {
+            border-bottom: 1px solid var(--border-color);
+            background-color: var(--bg-muted-cell);
+        }
+
+        .weekday-cell {
+            padding: 0.6rem 0;
+            text-align: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+        }
+        .weekday-cell.weekend { color: #f43f5e; }
+
+        .days-grid {
+            flex: 1;
+            background-color: var(--border-light);
+            gap: 1px;
+        }
+
+        .day-cell {
+            position: relative;
+            min-height: 92px;
+            padding: 0.4rem 0.45rem 1.85rem 0.45rem;
+            background-color: var(--bg-card);
+            display: flex;
+            flex-direction: column;
+            cursor: pointer;
+            transition: background-color 0.15s;
+            overflow: hidden;
+        }
+        @media (min-width: 640px) {
+            .day-cell {
+                min-height: 108px;
+                padding: 0.5rem 0.5rem 1.9rem 0.5rem;
+            }
+        }
+
+        .day-cell:hover { filter: brightness(0.97); }
+        html.dark .day-cell:hover { filter: brightness(1.12); }
+
+        .day-cell.other-month {
+            background-color: var(--bg-muted-cell);
+            color: var(--text-faint);
+        }
+        .day-cell.is-holiday { background-color: var(--holiday-bg); }
+        .day-cell.is-selected { box-shadow: inset 0 0 0 2px var(--primary); }
+
+        .day-cell-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.25rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .day-number {
+            width: 1.75rem;
+            height: 1.75rem;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.825rem;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        .day-number.today {
+            background-color: var(--primary);
+            color: #ffffff;
+            box-shadow: 0 2px 5px rgba(79, 70, 229, 0.35);
+        }
+
+        .day-number.holiday-text { color: #e11d48; font-weight: 700; }
+        html.dark .day-number.holiday-text { color: #fb7185; }
+
+        .day-number.selected-text { color: var(--primary-text); font-weight: 700; }
+
+        .holiday-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 0 0.35rem;
+            height: 1.2rem;
+            border-radius: 0.35rem;
+            font-size: 0.625rem;
+            font-weight: 700;
+            background-color: var(--holiday-pill-bg);
+            color: var(--holiday-pill-text);
+            border: 1px solid var(--holiday-pill-border);
+        }
+
+        .holiday-name {
+            font-size: 0.675rem;
+            font-weight: 600;
+            color: #e11d48;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 0.25rem;
+            line-height: 1.2;
+        }
+        html.dark .holiday-name { color: #fda4af; }
+
+        .cell-events-desktop {
+            display: none;
+            flex-direction: column;
+            gap: 0.2rem;
+            overflow: hidden;
+        }
+        @media (min-width: 640px) { .cell-events-desktop { display: flex; } }
+
+        .cell-events-mobile {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.25rem;
+            margin-top: auto;
+            padding-top: 0.25rem;
+            padding-right: 1.75rem;
+        }
+        @media (min-width: 640px) { .cell-events-mobile { display: none; } }
+
+        .mobile-dot { width: 0.45rem; height: 0.45rem; border-radius: 9999px; }
+
+        .event-pill-mini {
+            padding: 0.12rem 0.35rem;
+            border-radius: 0.35rem;
+            font-size: 0.68rem;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            border: 1px solid transparent;
+        }
+        .event-pill-mini:hover { opacity: 0.8; }
+
+        .more-events-label {
+            font-size: 0.65rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            padding-left: 0.2rem;
+        }
+
+        /* ==========================================================================
+           SYSTEM 3-ZMIANOWY
+           ========================================================================== */
+        .shift-badge-corner {
+            position: absolute;
+            bottom: 0.35rem;
+            right: 0.35rem;
+            min-width: 1.35rem;
+            height: 1.35rem;
+            padding: 0 0.35rem;
+            border-radius: 0.375rem;
+            font-size: 0.75rem;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+
+        .shift-1-badge { background-color: #ec4899; color: #ffffff; box-shadow: 0 1px 3px rgba(236, 72, 153, 0.35); }
+        .shift-1-tint { background-color: rgba(253, 242, 248, 0.7); }
+        html.dark .shift-1-tint { background-color: rgba(131, 24, 67, 0.22); }
+        .shift-1-pill { background-color: #fce7f3; color: #9d174d; border-color: #f9a8d4; }
+        html.dark .shift-1-pill { background-color: rgba(131, 24, 67, 0.6); color: #fbcfe8; border-color: #9d174d; }
+
+        .shift-2-badge { background-color: #f97316; color: #ffffff; box-shadow: 0 1px 3px rgba(249, 115, 22, 0.35); }
+        .shift-2-tint { background-color: rgba(255, 247, 237, 0.75); }
+        html.dark .shift-2-tint { background-color: rgba(124, 45, 18, 0.22); }
+        .shift-2-pill { background-color: #ffedd5; color: #9a3412; border-color: #fdba74; }
+        html.dark .shift-2-pill { background-color: rgba(124, 45, 18, 0.6); color: #fed7aa; border-color: #9a3412; }
+
+        .shift-3-badge { background-color: #2563eb; color: #ffffff; box-shadow: 0 1px 3px rgba(37, 99, 235, 0.35); }
+        .shift-3-tint { background-color: rgba(239, 246, 255, 0.75); }
+        html.dark .shift-3-tint { background-color: rgba(30, 58, 138, 0.24); }
+        .shift-3-pill { background-color: #dbeafe; color: #1e40af; border-color: #93c5fd; }
+        html.dark .shift-3-pill { background-color: rgba(30, 58, 138, 0.65); color: #bfdbfe; border-color: #1d4ed8; }
+
+        .shift-off-badge { background-color: #e2e8f0; color: #475569; }
+        html.dark .shift-off-badge { background-color: #334155; color: #cbd5e1; }
+        .shift-off-pill { background-color: var(--bg-subtle); color: var(--text-secondary); border-color: var(--border-color); }
+
+        .faded { opacity: 0.55; }
+
+        /* ==========================================================================
+           WIDOK TYGODNIOWY I DZIENNY
+           ========================================================================== */
+        .week-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            flex: 1;
+            background-color: var(--border-color);
+            gap: 1px;
+        }
+        @media (min-width: 768px) {
+            .week-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+        }
+
+        .week-col {
+            background-color: var(--bg-card);
+            padding: 0.75rem;
+            display: flex;
+            flex-direction: column;
+            cursor: pointer;
+        }
+        .week-col.is-selected { box-shadow: inset 0 0 0 2px var(--primary); }
+        .week-col.is-holiday { background-color: var(--holiday-bg); }
+
+        .week-col-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 0.65rem;
+            margin-bottom: 0.65rem;
+            border-bottom: 1px solid var(--border-light);
+        }
+        @media (min-width: 768px) {
+            .week-col-header { flex-direction: column; gap: 0.35rem; }
+        }
+
+        .day-view-wrap {
+            padding: 1.5rem;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .day-view-top {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding-bottom: 1rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        /* ==========================================================================
+           PANEL BOCZNY (SIDEBAR)
+           ========================================================================== */
+        .sidebar {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+            flex-shrink: 0;
+        }
+        @media (min-width: 1024px) { .sidebar { width: 22rem; } }
+        @media (min-width: 1280px) { .sidebar { width: 24rem; } }
+
+        .side-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 1rem;
+            padding: 1.25rem;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .side-day-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+
+        .side-day-sub {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--primary-text);
+        }
+
+        .side-day-title {
+            font-size: 1.125rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-top: 0.15rem;
+        }
+
+        .btn-soft-primary {
+            padding: 0.5rem;
+            border-radius: 0.75rem;
+            background-color: var(--primary-light);
+            color: var(--primary-text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-soft-primary:hover { opacity: 0.85; }
+
+        .shift-control-box {
+            margin-bottom: 1rem;
+            padding: 0.75rem;
+            border-radius: 0.75rem;
+            background-color: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+        }
+
+        .shift-override-row {
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding-top: 0.5rem;
+            margin-top: 0.5rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .override-btn {
+            min-width: 1.6rem;
+            height: 1.6rem;
+            padding: 0 0.35rem;
+            border-radius: 0.45rem;
+            font-size: 0.75rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .side-events-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+            max-height: 24rem;
+            overflow-y: auto;
+        }
+
+        .side-event-card {
+            padding: 0.85rem;
+            border-radius: 0.75rem;
+            background-color: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            cursor: pointer;
+        }
+        .side-event-card:hover { border-color: var(--primary); }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 2.25rem;
+            height: 1.25rem;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background-color: var(--bg-subtle-hover);
+            border-radius: 9999px;
+            transition: 0.2s;
+        }
+        .slider::before {
+            position: absolute;
+            content: "";
+            height: 0.95rem;
+            width: 0.95rem;
+            left: 0.15rem;
+            bottom: 0.15rem;
+            background-color: #ffffff;
+            border-radius: 50%;
+            transition: 0.2s;
+        }
+        input:checked + .slider { background-color: var(--primary); }
+        input:checked + .slider::before { transform: translateX(1rem); }
+
+        .legend-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.45rem 0.65rem;
+            border-radius: 0.75rem;
+            border: 1px solid transparent;
+            margin-bottom: 0.45rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        /* ==========================================================================
+           KOLORY KATEGORII WYDARZEŃ
+           ========================================================================== */
+        .cat-dot-special { background-color: #a855f7; }
+        .cat-pill-special { background-color: #faf5ff; color: #7e22ce; border-color: #e9d5ff; }
+        html.dark .cat-pill-special { background-color: rgba(88, 28, 135, 0.55); color: #e9d5ff; border-color: #6b21a8; }
+
+        .cat-dot-competition { background-color: #10b981; }
+        .cat-pill-competition { background-color: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+        html.dark .cat-pill-competition { background-color: rgba(6, 78, 59, 0.55); color: #a7f3d0; border-color: #065f46; }
+
+        .filter-tags-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+        }
+
+        .filter-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.35rem 0.7rem;
+            border-radius: 0.75rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            border: 1px solid transparent;
+        }
+        .filter-chip.active {
+            background-color: var(--primary) !important;
+            color: #ffffff !important;
+            border-color: transparent !important;
+        }
+
+        /* ==========================================================================
+           MODAL I POWIADOMIENIE TOAST
+           ========================================================================== */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background-color: rgba(2, 6, 23, 0.65);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+
+        .modal-dialog {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 1rem;
+            width: 100%;
+            max-width: 29rem;
+            box-shadow: var(--shadow-xl);
+            overflow: hidden;
+        }
+
+        .modal-header {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            margin-bottom: 0.35rem;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 0.6rem 0.85rem;
+            border-radius: 0.75rem;
+            background-color: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            font-size: 0.875rem;
+            outline: none;
+        }
+        .form-control:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-ring);
+        }
+
+        .form-row-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+        }
+
+        .modal-cat-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.45rem;
+        }
+        @media (min-width: 480px) {
+            .modal-cat-grid { grid-template-columns: repeat(3, 1fr); }
+        }
+
+        .modal-cat-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.45rem 0.65rem;
+            border-radius: 0.75rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            background-color: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            text-align: left;
+        }
+        .modal-cat-btn.selected {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px var(--primary-ring);
+        }
+
+        .modal-footer {
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+
+        .btn-danger {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.5rem 0.85rem;
+            border-radius: 0.75rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #e11d48;
+        }
+        .btn-danger:hover { background-color: rgba(244, 63, 94, 0.12); }
+
+        .btn-ghost {
+            padding: 0.5rem 1rem;
+            border-radius: 0.75rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+        .btn-ghost:hover { background-color: var(--bg-subtle); color: var(--text-main); }
+
+        .toast {
+            position: fixed;
+            bottom: 1.25rem;
+            right: 1.25rem;
+            z-index: 60;
+            background-color: #0f172a;
+            color: #ffffff;
+            padding: 0.75rem 1rem;
+            border-radius: 0.75rem;
+            border: 1px solid #334155;
+            box-shadow: var(--shadow-xl);
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transform: translateY(5rem);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.25s ease;
+        }
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .flex-between { display: flex; align-items: center; justify-content: space-between; }
+        .flex-center-gap { display: flex; align-items: center; gap: 0.45rem; }
+        .dot-sm { width: 0.55rem; height: 0.55rem; border-radius: 9999px; flex-shrink: 0; }
+        .text-xs-muted { font-size: 0.75rem; color: var(--text-muted); }
+    </style>
+</head>
+<body>
+
+    <!-- Baner trybu podglądu dla trenera / osoby zaproszonej -->
+    <div id="readonlyBanner" class="readonly-banner hidden">
+        <div>
+            <strong>Tryb podglądu (tylko do odczytu)</strong> – przeglądasz udostępniony grafik zmian i wydarzeń.
+        </div>
+        <button id="exitReadonlyBtn" class="btn-today" style="padding: 0.25rem 0.65rem; font-size: 0.75rem;">
+            Wróć do mojego kalendarza
+        </button>
+    </div>
+
+    <!-- Górny pasek nawigacji -->
+    <header class="app-header">
+        <div class="header-inner">
+            <div class="brand">
+                <div class="brand-logo" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                </div>
+                <div class="brand-text">
+                    <div class="brand-title">Kalendarz</div>
+                    <div id="syncStatusLabel" class="brand-subtitle">Offline • Dysk Google</div>
+                </div>
+            </div>
+
+            <div class="search-wrapper">
+                <div class="search-box">
+                    <span class="search-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    </span>
+                    <input type="text" id="searchInput" class="search-input" placeholder="Szukaj wydarzeń...">
+                    <button id="clearSearchBtn" class="clear-search-btn hidden" aria-label="Wyczyść wyszukiwanie">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    </button>
+                </div>
+                <div id="searchResults" class="search-results hidden"></div>
+            </div>
+
+            <div class="header-actions">
+                <button id="syncDriveBtn" class="btn-pill" aria-label="Synchronizuj z Dyskiem Google" title="Synchronizuj kalendarz z Dyskiem Google">
+                    <svg id="syncIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                    <span class="btn-pill-label">Synchronizuj</span>
+                </button>
+
+                <button id="shareCoachBtn" class="btn-pill" aria-label="Udostępnij kalendarz trenerowi" title="Wygeneruj link podglądu dla trenera">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+                    <span class="btn-pill-label">Udostępnij</span>
+                </button>
+
+                <button id="downloadHtmlBtn" class="btn-icon-box" aria-label="Pobierz plik kalendarza" title="Pobierz plik kalendarz.html">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                </button>
+
+                <button id="openAddModalBtn" class="btn-primary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                    <span class="btn-primary-label">Nowe wydarzenie</span>
+                </button>
+
+                <button id="themeToggle" class="btn-icon-box" aria-label="Przełącz motyw" title="Przełącz tryb jasny / ciemny">
+                    <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                    <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Główna zawartość -->
+    <main class="main-container">
+        <section class="calendar-card">
+            <div class="calendar-toolbar">
+                <div class="nav-group">
+                    <button id="todayBtn" class="btn-today">Dzisiaj</button>
+                    <div class="nav-arrows">
+                        <button id="prevBtn" class="nav-arrow-btn" aria-label="Poprzedni okres">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                        </button>
+                        <button id="nextBtn" class="nav-arrow-btn" aria-label="Następny okres">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                        </button>
+                    </div>
+                    <h2 id="currentPeriodLabel" class="period-label"></h2>
+                </div>
+
+                <div class="view-switcher">
+                    <button data-view="month" class="view-btn active">Miesiąc</button>
+                    <button data-view="week" class="view-btn">Tydzień</button>
+                    <button data-view="day" class="view-btn">Dzień</button>
+                </div>
+            </div>
+
+            <div id="calendarViewContainer" class="calendar-body"></div>
+        </section>
+
+        <aside class="sidebar">
+            <div class="side-card">
+                <div class="side-day-header">
+                    <div>
+                        <div id="sidebarDayName" class="side-day-sub"></div>
+                        <h3 id="sidebarFullDate" class="side-day-title"></h3>
+                    </div>
+                    <button id="sidebarAddBtn" class="btn-soft-primary" title="Dodaj wydarzenie tego dnia">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                    </button>
+                </div>
+
+                <div id="sidebarShiftControl" class="shift-control-box"></div>
+                <div id="sidebarEventsList" class="side-events-list"></div>
+            </div>
+
+            <div class="side-card">
+                <div class="flex-between" style="margin-bottom: 0.65rem;">
+                    <div class="flex-center-gap">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary-text)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        <h4 style="font-size: 0.875rem; font-weight: 700;">Grafik 3-zmianowy</h4>
+                    </div>
+                    <label class="switch" title="Pokaż / ukryj oznaczenia zmian">
+                        <input type="checkbox" id="toggleShiftsCheckbox" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <p class="text-xs-muted" style="margin-bottom: 0.75rem;">
+                    Cykl tygodniowy (Pon–Pt) od 30.11.2026:
+                </p>
+                <div>
+                    <div class="legend-row shift-1-pill">
+                        <div class="flex-center-gap">
+                            <span class="shift-1-badge" style="width:1.45rem;height:1.45rem;border-radius:0.4rem;display:inline-flex;align-items:center;justify-content:center;font-weight:800;">1</span>
+                            <span>Zmiana poranna</span>
+                        </div>
+                        <span>Ranna</span>
+                    </div>
+                    <div class="legend-row shift-2-pill">
+                        <div class="flex-center-gap">
+                            <span class="shift-2-badge" style="width:1.45rem;height:1.45rem;border-radius:0.4rem;display:inline-flex;align-items:center;justify-content:center;font-weight:800;">2</span>
+                            <span>Zmiana popołudniowa</span>
+                        </div>
+                        <span>Popołudnie</span>
+                    </div>
+                    <div class="legend-row shift-3-pill" style="margin-bottom: 0;">
+                        <div class="flex-center-gap">
+                            <span class="shift-3-badge" style="width:1.45rem;height:1.45rem;border-radius:0.4rem;display:inline-flex;align-items:center;justify-content:center;font-weight:800;">3</span>
+                            <span>Zmiana nocna</span>
+                        </div>
+                        <span>Nocka</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="side-card">
+                <div class="flex-between" style="margin-bottom: 0.75rem;">
+                    <h4 style="font-size: 0.875rem; font-weight: 700;">Kategorie wydarzeń</h4>
+                    <button id="resetFilterBtn" class="hidden" style="font-size: 0.75rem; font-weight: 600; color: var(--primary-text);">Pokaż wszystkie</button>
+                </div>
+                <div id="categoryFilters" class="filter-tags-wrap"></div>
+            </div>
+
+            <div class="side-card">
+                <div class="flex-between" style="margin-bottom: 0.45rem;">
+                    <h4 style="font-size: 0.875rem; font-weight: 700;">Synchronizacja z Dyskiem Google</h4>
+                    <button type="button" id="openSyncConfigBtn" style="font-size: 0.75rem; font-weight: 700; color: var(--primary-text);">Konfiguruj</button>
+                </div>
+                <p class="text-xs-muted" style="line-height: 1.55;">
+                    Kliknij <strong>Synchronizuj</strong> u góry, aby zapisać i pobrać plik <code>kalendarz-dane.json</code> na swoim Dysku Google. Wymaga jednorazowego wpisania własnego <strong>Client ID</strong> z Google Cloud.
+                </p>
+            </div>
+        </aside>
+    </main>
+
+    <!-- Okno modalne dodawania/edycji wydarzenia -->
+    <div id="eventModal" class="modal-backdrop hidden">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3 id="modalTitle" style="font-size: 1.05rem; font-weight: 700;">Nowe wydarzenie</h3>
+                <button id="closeModalBtn" class="nav-arrow-btn" aria-label="Zamknij">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+
+            <form id="eventForm" class="modal-body">
+                <input type="hidden" id="eventId">
+
+                <div>
+                    <label for="eventTitle" class="form-label">Tytuł wydarzenia *</label>
+                    <input type="text" id="eventTitle" required placeholder="np. Start w biegu na 10 km" class="form-control">
+                </div>
+
+                <div class="form-row-2">
+                    <div>
+                        <label for="eventDate" class="form-label">Data *</label>
+                        <input type="date" id="eventDate" required class="form-control">
+                    </div>
+                    <div>
+                        <label for="eventTime" class="form-label">Godzina</label>
+                        <input type="time" id="eventTime" class="form-control">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="form-label">Kategoria i kolor</label>
+                    <div id="modalCategorySelector" class="modal-cat-grid"></div>
+                </div>
+
+                <div>
+                    <label for="eventDescription" class="form-label">Opis (opcjonalnie)</label>
+                    <textarea id="eventDescription" rows="3" placeholder="Dodatkowe informacje, notatki..." class="form-control" style="resize: none;"></textarea>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" id="deleteEventBtn" class="btn-danger hidden">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                        <span>Usuń</span>
+                    </button>
+                    <div style="display: flex; gap: 0.5rem; margin-left: auto;">
+                        <button type="button" id="cancelModalBtn" class="btn-ghost">Anuluj</button>
+                        <button type="submit" class="btn-primary">Zapisz</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Okno modalne konfiguracji synchronizacji z Dyskiem Google -->
+    <div id="syncConfigModal" class="modal-backdrop hidden">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3 style="font-size: 1.05rem; font-weight: 700;">Konfiguracja Dysku Google</h3>
+                <button id="closeSyncConfigBtn" class="nav-arrow-btn" aria-label="Zamknij">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+
+            <form id="syncConfigForm" class="modal-body">
+                <p class="text-xs-muted" style="line-height: 1.55;">
+                    Aby przycisk <strong>Synchronizuj</strong> zapisywał dane w Twoim pliku <code>kalendarz-dane.json</code> na Dysku Google, podaj <strong>Client ID</strong> aplikacji webowej z Google Cloud Console (z włączonym <em>Google Drive API</em>).
+                </p>
+
+                <div>
+                    <label for="googleClientIdInput" class="form-label">Google OAuth Client ID</label>
+                    <input type="text" id="googleClientIdInput" placeholder="np. 1234567890-abc.apps.googleusercontent.com" class="form-control">
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" id="clearClientIdBtn" class="btn-ghost" style="color:#e11d48;">Wyczyść</button>
+                    <div style="display:flex;gap:0.5rem;">
+                        <button type="button" id="cancelSyncConfigBtn" class="btn-ghost">Zamknij</button>
+                        <button type="submit" class="btn-primary">Zapisz i synchronizuj</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Okno modalne udostępniania kalendarza trenerowi -->
+    <div id="shareModal" class="modal-backdrop hidden">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3 style="font-size: 1.05rem; font-weight: 700;">Udostępnij grafik do wglądu</h3>
+                <button id="closeShareModalBtn" class="nav-arrow-btn" aria-label="Zamknij">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <p class="text-xs-muted" style="line-height: 1.55;">
+                    Wyślij ten link trenerowi – otworzy się u niego <strong>podgląd tylko do odczytu</strong> z Twoimi zmianami (1, 2, 3), świętami oraz startami/wydarzeniami.
+                </p>
+
+                <div>
+                    <label for="shareLinkInput" class="form-label">Link do podglądu</label>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <input type="text" id="shareLinkInput" readonly class="form-control" style="font-size: 0.78rem;">
+                        <button type="button" id="copyShareLinkBtn" class="btn-primary" style="flex-shrink: 0;">Kopiuj</button>
+                    </div>
+                </div>
+
+                <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; padding-top: 0.25rem;">
+                    <button type="button" id="copySummaryBtn" class="btn-today" style="flex: 1; font-size: 0.8rem;">
+                        Kopiuj rozpiskę zmian i startów
+                    </button>
+                </div>
+
+                <p id="shareSizeNote" class="text-xs-muted" style="font-size: 0.7rem;"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Powiadomienie Toast -->
+    <div id="toast" class="toast">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+        <span id="toastMessage">Zapisano zmiany</span>
+    </div>
+
+    <script>
+        const SHIFT_ANCHOR_DATE = new Date(2026, 10, 30);
+        const DRIVE_BACKUP_FILENAME = 'kalendarz-dane.json';
+        const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+
+        const SHIFTS = {
+            '1': { id: '1', digit: '1', name: 'Zmiana poranna', shortName: 'Ranna', badgeClass: 'shift-1-badge', tintClass: 'shift-1-tint', pillClass: 'shift-1-pill' },
+            '2': { id: '2', digit: '2', name: 'Zmiana popołudniowa', shortName: 'Popołudnie', badgeClass: 'shift-2-badge', tintClass: 'shift-2-tint', pillClass: 'shift-2-pill' },
+            '3': { id: '3', digit: '3', name: 'Zmiana nocna', shortName: 'Nocka', badgeClass: 'shift-3-badge', tintClass: 'shift-3-tint', pillClass: 'shift-3-pill' },
+            'off': { id: 'off', digit: 'W', name: 'Dzień wolny / Urlop', shortName: 'Wolne', badgeClass: 'shift-off-badge', tintClass: '', pillClass: 'shift-off-pill' }
+        };
+
+        const CATEGORIES = [
+            { id: 'special', name: 'Specjalne', dotClass: 'cat-dot-special', pillClass: 'cat-pill-special' },
+            { id: 'competition', name: 'Zawody', dotClass: 'cat-dot-competition', pillClass: 'cat-pill-competition' }
+        ];
+
+        const MONTHS_PL = [
+            'Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec',
+            'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'
+        ];
+
+        const MONTHS_GENITIVE_PL = [
+            'stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca',
+            'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'
+        ];
+
+        const DAYS_SHORT_PL = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Nie'];
+        const DAYS_FULL_PL = ['Niedziela', 'Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota'];
+
+        function getEasterSunday(year) {
+            const a = year % 19;
+            const b = Math.floor(year / 100);
+            const c = year % 100;
+            const d = Math.floor(b / 4);
+            const e = b % 4;
+            const f = Math.floor((b + 8) / 25);
+            const g = Math.floor((b - f + 1) / 3);
+            const h = (19 * a + b - d - g + 15) % 30;
+            const i = Math.floor(c / 4);
+            const k = c % 4;
+            const l = (32 + 2 * e + 2 * i - h - k) % 7;
+            const m = Math.floor((a + 11 * h + 22 * l) / 451);
+            const month = Math.floor((h + l - 7 * m + 114) / 31);
+            const day = ((h + l - 7 * m + 114) % 31) + 1;
+            return new Date(year, month - 1, day);
+        }
+
+        function getPolishHoliday(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = dateObj.getMonth() + 1;
+            const d = dateObj.getDate();
+
+            const fixedHolidays = {
+                '1-1': 'Nowy Rok',
+                '1-6': 'Święto Trzech Króli',
+                '5-1': 'Święto Pracy',
+                '5-3': 'Święto Konstytucji 3 Maja',
+                '8-15': 'Wniebowzięcie NMP / Święto Wojska Polskiego',
+                '11-1': 'Wszystkich Świętych',
+                '11-11': 'Narodowe Święto Niepodległości',
+                '12-25': 'Pierwszy dzień Bożego Narodzenia',
+                '12-26': 'Drugi dzień Bożego Narodzenia'
+            };
+
+            if (y >= 2025) fixedHolidays['12-24'] = 'Wigilia Bożego Narodzenia';
+            if (fixedHolidays[`${m}-${d}`]) return fixedHolidays[`${m}-${d}`];
+
+            const easter = getEasterSunday(y);
+            const easterMonday = new Date(easter); easterMonday.setDate(easter.getDate() + 1);
+            const pentecost = new Date(easter); pentecost.setDate(easter.getDate() + 49);
+            const corpusChristi = new Date(easter); corpusChristi.setDate(easter.getDate() + 60);
+
+            if (isSameDay(dateObj, easter)) return 'Wielkanoc';
+            if (isSameDay(dateObj, easterMonday)) return 'Poniedziałek Wielkanocny';
+            if (isSameDay(dateObj, pentecost)) return 'Zielone Świątki';
+            if (isSameDay(dateObj, corpusChristi)) return 'Boże Ciało';
+
+            return null;
+        }
+
+        let state = {
+            currentDate: new Date(),
+            selectedDate: new Date(),
+            view: 'month',
+            events: [],
+            deletedEvents: {},
+            selectedCategoryFilter: null,
+            modalSelectedCategory: 'special',
+            showShifts: true,
+            shiftOverrides: {},
+            isReadOnly: false,
+            googleClientId: '',
+            googleAccessToken: null,
+            googleTokenExpiresAt: 0,
+            lastUpdatedAt: Date.now(),
+            lastSyncedAt: 0
+        };
+
+        function getShiftForDate(dateObj) {
+            if (!state.showShifts) return null;
+            const iso = formatDateISO(dateObj);
+            if (Object.prototype.hasOwnProperty.call(state.shiftOverrides, iso)) {
+                const overrideCode = state.shiftOverrides[iso];
+                return overrideCode === 'none' ? null : (SHIFTS[overrideCode] || null);
+            }
+            if (getPolishHoliday(dateObj)) return null;
+            const dayOfWeek = dateObj.getDay();
+            if (dayOfWeek === 0 || dayOfWeek === 6) return null;
+
+            const targetMonday = getStartOfWeek(dateObj);
+            const utcTarget = Date.UTC(targetMonday.getFullYear(), targetMonday.getMonth(), targetMonday.getDate());
+            const utcAnchor = Date.UTC(SHIFT_ANCHOR_DATE.getFullYear(), SHIFT_ANCHOR_DATE.getMonth(), SHIFT_ANCHOR_DATE.getDate());
+
+            const msPerWeek = 7 * 24 * 60 * 60 * 1000;
+            const weekDiff = Math.round((utcTarget - utcAnchor) / msPerWeek);
+            const cycleIndex = ((weekDiff % 3) + 3) % 3;
+
+            if (cycleIndex === 0) return SHIFTS['3'];
+            if (cycleIndex === 1) return SHIFTS['2'];
+            return SHIFTS['1'];
+        }
+
+        function formatDateISO(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function parseDateISO(isoStr) {
+            const [y, m, d] = isoStr.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+
+        function isSameDay(d1, d2) {
+            return d1.getFullYear() === d2.getFullYear() &&
+                   d1.getMonth() === d2.getMonth() &&
+                   d1.getDate() === d2.getDate();
+        }
+
+        function getStartOfWeek(date) {
+            const d = new Date(date);
+            const day = d.getDay();
+            const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+            d.setDate(diff);
+            d.setHours(0, 0, 0, 0);
+            return d;
+        }
+
+        function loadEvents() {
+            try {
+                const savedShowShifts = localStorage.getItem('pl_calendar_show_shifts_v1');
+                if (savedShowShifts !== null) state.showShifts = JSON.parse(savedShowShifts);
+                const savedOverrides = localStorage.getItem('pl_calendar_shift_overrides_v1');
+                if (savedOverrides) state.shiftOverrides = JSON.parse(savedOverrides);
+                const savedDeleted = localStorage.getItem('pl_calendar_deleted_events_v1');
+                if (savedDeleted) state.deletedEvents = JSON.parse(savedDeleted) || {};
+                const savedClientId = localStorage.getItem('pl_calendar_gdrive_client_id_v1');
+                if (savedClientId) state.googleClientId = savedClientId;
+                const savedUpdated = localStorage.getItem('pl_calendar_updated_at_v1');
+                if (savedUpdated) state.lastUpdatedAt = Number(savedUpdated) || Date.now();
+                const savedSynced = localStorage.getItem('pl_calendar_last_synced_at_v1');
+                if (savedSynced) state.lastSyncedAt = Number(savedSynced) || 0;
+            } catch (e) { console.error(e); }
+
+            try {
+                const stored = localStorage.getItem('pl_calendar_events_v1');
+                if (stored) {
+                    const parsed = JSON.parse(stored);
+                    const validIds = new Set(CATEGORIES.map(c => c.id));
+                    state.events = Array.isArray(parsed) ? parsed.map(ev => ({
+                        ...ev,
+                        category: validIds.has(ev.category) ? ev.category : (ev.category === 'work' || ev.category === 'meeting' ? 'competition' : 'special'),
+                        updatedAt: Number(ev.updatedAt) || Number(localStorage.getItem('pl_calendar_updated_at_v1')) || Date.now()
+                    })) : [];
+                } else {
+                    const today = new Date();
+                    const nowTs = Date.now();
+                    state.events = [
+                        {
+                            id: 'ev-1',
+                            title: 'Przykładowe wydarzenie',
+                            date: formatDateISO(today),
+                            time: '10:00',
+                            category: 'special',
+                            description: 'Twój kalendarz działa offline i obsługuje synchronizację z Dyskiem Google.',
+                            updatedAt: nowTs
+                        }
+                    ];
+                    saveEvents(false);
+                }
+            } catch (e) {
+                state.events = [];
+            }
+        }
+
+        function saveEvents(updateTimestamp = true) {
+            const nowTs = Date.now();
+            if (updateTimestamp) state.lastUpdatedAt = nowTs;
+            try {
+                localStorage.setItem('pl_calendar_events_v1', JSON.stringify(state.events));
+                localStorage.setItem('pl_calendar_deleted_events_v1', JSON.stringify(state.deletedEvents));
+                localStorage.setItem('pl_calendar_updated_at_v1', String(state.lastUpdatedAt));
+            } catch (e) {}
+        }
+
+        function saveShiftSettings() {
+            state.lastUpdatedAt = Date.now();
+            try {
+                localStorage.setItem('pl_calendar_show_shifts_v1', JSON.stringify(state.showShifts));
+                localStorage.setItem('pl_calendar_shift_overrides_v1', JSON.stringify(state.shiftOverrides));
+                localStorage.setItem('pl_calendar_updated_at_v1', String(state.lastUpdatedAt));
+            } catch (e) {}
+        }
+
+        function setShiftOverride(dateISO, code) {
+            if (state.isReadOnly) {
+                showToast('Tryb podglądu – zmiana jest zablokowana');
+                return;
+            }
+            if (code === 'auto') {
+                delete state.shiftOverrides[dateISO];
+                showToast('Przywrócono automatyczny grafik zmian');
+            } else {
+                state.shiftOverrides[dateISO] = code;
+                showToast('Zaktualizowano zmianę dla wybranego dnia');
+            }
+            saveShiftSettings();
+            renderApp();
+        }
+
+        function getCategoryObj(catId) {
+            return CATEGORIES.find(c => c.id === catId) || CATEGORIES[0];
+        }
+
+        function getEventsForDate(dateObj) {
+            const iso = formatDateISO(dateObj);
+            return state.events
+                .filter(ev => ev.date === iso)
+                .filter(ev => !state.selectedCategoryFilter || ev.category === state.selectedCategoryFilter)
+                .sort((a, b) => {
+                    if (!a.time && !b.time) return 0;
+                    if (!a.time) return 1;
+                    if (!b.time) return -1;
+                    return a.time.localeCompare(b.time);
+                });
+        }
+
+        /* ==========================================================================
+           SYNCHRONIZACJA Z DYSKIEM GOOGLE (GOOGLE DRIVE REST API + GIS OAUTH)
+           ========================================================================== */
+        let gisScriptPromise = null;
+        function loadGoogleIdentityScript() {
+            if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+                return Promise.resolve();
+            }
+            if (gisScriptPromise) return gisScriptPromise;
+
+            gisScriptPromise = new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'https://accounts.google.com/gsi/client';
+                script.async = true;
+                script.defer = true;
+                script.onload = () => resolve();
+                script.onerror = () => reject(new Error('Nie udało się załadować usługi logowania Google.'));
+                document.head.appendChild(script);
+            });
+            return gisScriptPromise;
+        }
+
+        function requestGoogleAccessToken(clientId) {
+            return new Promise(async (resolve, reject) => {
+                try {
+                    await loadGoogleIdentityScript();
+                    if (state.googleAccessToken && Date.now() < state.googleTokenExpiresAt - 15000) {
+                        resolve(state.googleAccessToken);
+                        return;
+                    }
+                    const tokenClient = window.google.accounts.oauth2.initTokenClient({
+                        client_id: clientId,
+                        scope: DRIVE_SCOPE,
+                        callback: (resp) => {
+                            if (resp && resp.access_token) {
+                                state.googleAccessToken = resp.access_token;
+                                state.googleTokenExpiresAt = Date.now() + ((Number(resp.expires_in) || 3600) * 1000);
+                                resolve(resp.access_token);
+                            } else {
+                                reject(new Error(resp && resp.error ? resp.error : 'Brak tokenu dostępu Google.'));
+                            }
+                        }
+                    });
+                    tokenClient.requestAccessToken({ prompt: '' });
+                } catch (err) {
+                    reject(err);
+                }
+            });
+        }
+
+        async function findDriveBackupFile(accessToken) {
+            const q = encodeURIComponent(`name='${DRIVE_BACKUP_FILENAME}' and trashed=false`);
+            const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&spaces=drive`, {
+                headers: { Authorization: `Bearer ${accessToken}` }
+            });
+            if (!res.ok) throw new Error('Błąd odczytu listy plików z Dysku Google.');
+            const data = await res.json();
+            return (data.files && data.files.length > 0) ? data.files[0] : null;
+        }
+
+        async function downloadDriveBackupContent(accessToken, fileId) {
+            const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+                headers: { Authorization: `Bearer ${accessToken}` }
+            });
+            if (!res.ok) throw new Error('Błąd pobierania danych z Dysku Google.');
+            return await res.json();
+        }
+
+        async function uploadDriveBackupContent(accessToken, existingFileId, payload) {
+            const metadata = { name: DRIVE_BACKUP_FILENAME, mimeType: 'application/json' };
+            const boundary = '-------kalendarz_sync_boundary_' + Date.now();
+            const body =
+                `--${boundary}\r\n` +
+                `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+                `${JSON.stringify(metadata)}\r\n` +
+                `--${boundary}\r\n` +
+                `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+                `${JSON.stringify(payload, null, 2)}\r\n` +
+                `--${boundary}--`;
+
+            const url = existingFileId
+                ? `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=multipart`
+                : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
+            const method = existingFileId ? 'PATCH' : 'POST';
+
+            const res = await fetch(url, {
+                method,
+                headers: {
+                    Authorization: `Bearer ${accessToken}`,
+                    'Content-Type': `multipart/related; boundary=${boundary}`
+                },
+                body
+            });
+            if (!res.ok) throw new Error('Błąd zapisywania danych na Dysku Google.');
+            return await res.json();
+        }
+
+        function buildSyncPayload() {
+            return {
+                app: 'kalendarz-3zmiany-pl',
+                version: 1,
+                updatedAt: state.lastUpdatedAt,
+                showShifts: state.showShifts,
+                shiftOverrides: state.shiftOverrides,
+                deletedEvents: state.deletedEvents,
+                events: state.events.map(ev => ({
+                    ...ev,
+                    updatedAt: Number(ev.updatedAt) || state.lastUpdatedAt
+                }))
+            };
+        }
+
+        function mergeDeletedEvents(localDeleted, remoteDeleted, remoteUpdatedAt) {
+            const merged = {};
+            const safeLocal = (localDeleted && typeof localDeleted === 'object') ? localDeleted : {};
+            const safeRemote = (remoteDeleted && typeof remoteDeleted === 'object') ? remoteDeleted : {};
+            const fallbackRemoteTs = Number(remoteUpdatedAt) || 0;
+
+            Object.entries(safeRemote).forEach(([id, ts]) => {
+                if (!id) return;
+                merged[id] = Number(ts) || fallbackRemoteTs;
+            });
+
+            Object.entries(safeLocal).forEach(([id, ts]) => {
+                if (!id) return;
+                const localTs = Number(ts) || state.lastUpdatedAt || Date.now();
+                const remoteTs = Number(merged[id]) || 0;
+                merged[id] = Math.max(localTs, remoteTs);
+            });
+
+            return merged;
+        }
+
+        function mergeEventsById(localEvents, remoteEvents, remoteUpdatedAt, mergedDeletedEvents = {}) {
+            const map = new Map();
+            const safeLocal = Array.isArray(localEvents) ? localEvents : [];
+            const safeRemote = Array.isArray(remoteEvents) ? remoteEvents : [];
+            const fallbackRemoteTs = Number(remoteUpdatedAt) || 0;
+
+            safeRemote.forEach(ev => {
+                if (!ev || !ev.id) return;
+                const evTs = Number(ev.updatedAt) || fallbackRemoteTs;
+                const deletedTs = Number(mergedDeletedEvents[ev.id]) || 0;
+                if (deletedTs > 0 && deletedTs >= evTs) return;
+
+                map.set(ev.id, {
+                    ...ev,
+                    updatedAt: evTs
+                });
+            });
+
+            safeLocal.forEach(ev => {
+                if (!ev || !ev.id) return;
+                const localTs = Number(ev.updatedAt) || state.lastUpdatedAt || Date.now();
+                const deletedTs = Number(mergedDeletedEvents[ev.id]) || 0;
+                if (deletedTs > 0 && deletedTs >= localTs) return;
+
+                const existing = map.get(ev.id);
+
+                if (!existing) {
+                    map.set(ev.id, { ...ev, updatedAt: localTs });
+                } else {
+                    const remoteTs = Number(existing.updatedAt) || fallbackRemoteTs;
+                    if (localTs >= remoteTs) {
+                        map.set(ev.id, { ...ev, updatedAt: localTs });
+                    }
+                }
+            });
+
+            return Array.from(map.values());
+        }
+
+        function updateSyncStatusUI(text) {
+            const label = document.getElementById('syncStatusLabel');
+            if (label) label.textContent = text;
+        }
+
+        async function syncWithGoogleDrive() {
+            if (!state.googleClientId) {
+                document.getElementById('googleClientIdInput').value = '';
+                document.getElementById('syncConfigModal').classList.remove('hidden');
+                showToast('Podaj Google Client ID, aby połączyć Dysk Google');
+                return;
+            }
+
+            if (window.location.protocol === 'file:') {
+                showToast('Otwórz stronę przez HTTP/HTTPS (nie file://), aby logowanie Google działało');
+                return;
+            }
+
+            const syncBtn = document.getElementById('syncDriveBtn');
+            syncBtn.classList.add('syncing');
+            syncBtn.disabled = true;
+            updateSyncStatusUI('Synchronizowanie z Dyskiem...');
+
+            try {
+                const accessToken = await requestGoogleAccessToken(state.googleClientId);
+                const existingFile = await findDriveBackupFile(accessToken);
+
+                if (existingFile) {
+                    const remoteData = await downloadDriveBackupContent(accessToken, existingFile.id);
+                    const remoteUpdated = Number(remoteData.updatedAt) || 0;
+                    const localHasUnsyncedChanges = state.lastUpdatedAt > state.lastSyncedAt;
+
+                    state.deletedEvents = mergeDeletedEvents(state.deletedEvents, remoteData.deletedEvents, remoteUpdated);
+                    state.events = mergeEventsById(state.events, remoteData.events, remoteUpdated, state.deletedEvents);
+
+                    if (localHasUnsyncedChanges || state.lastUpdatedAt >= remoteUpdated) {
+                        if (typeof remoteData.showShifts === 'boolean' && state.lastSyncedAt === 0 && !localHasUnsyncedChanges) {
+                            state.showShifts = remoteData.showShifts;
+                        }
+                        if (remoteData.shiftOverrides && typeof remoteData.shiftOverrides === 'object' && state.lastSyncedAt === 0 && !localHasUnsyncedChanges) {
+                            state.shiftOverrides = { ...remoteData.shiftOverrides, ...state.shiftOverrides };
+                        }
+                        state.lastUpdatedAt = Date.now();
+                        const payload = buildSyncPayload();
+                        await uploadDriveBackupContent(accessToken, existingFile.id, payload);
+                        state.lastSyncedAt = state.lastUpdatedAt;
+                        saveEvents(false);
+                        try {
+                            localStorage.setItem('pl_calendar_last_synced_at_v1', String(state.lastSyncedAt));
+                        } catch (e) {}
+                        renderApp();
+                        showToast('Wysłano lokalne zmiany i zsynchronizowano z Dyskiem Google');
+                    } else {
+                        if (typeof remoteData.showShifts === 'boolean') state.showShifts = remoteData.showShifts;
+                        if (remoteData.shiftOverrides && typeof remoteData.shiftOverrides === 'object') {
+                            state.shiftOverrides = remoteData.shiftOverrides;
+                        }
+                        state.lastUpdatedAt = Math.max(remoteUpdated, Date.now());
+                        state.lastSyncedAt = state.lastUpdatedAt;
+                        saveEvents(false);
+                        try {
+                            localStorage.setItem('pl_calendar_show_shifts_v1', JSON.stringify(state.showShifts));
+                            localStorage.setItem('pl_calendar_shift_overrides_v1', JSON.stringify(state.shiftOverrides));
+                            localStorage.setItem('pl_calendar_last_synced_at_v1', String(state.lastSyncedAt));
+                        } catch (e) {}
+                        renderApp();
+                        showToast('Pobrano nowsze dane z Dysku Google');
+                    }
+                } else {
+                    state.lastUpdatedAt = Date.now();
+                    await uploadDriveBackupContent(accessToken, null, buildSyncPayload());
+                    state.lastSyncedAt = state.lastUpdatedAt;
+                    saveEvents(false);
+                    try {
+                        localStorage.setItem('pl_calendar_last_synced_at_v1', String(state.lastSyncedAt));
+                    } catch (e) {}
+                    showToast('Utworzono kopię na Dysku Google');
+                }
+
+                const nowTime = new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+                updateSyncStatusUI(`Zsynchronizowano • ${nowTime}`);
+            } catch (err) {
+                console.error(err);
+                updateSyncStatusUI('Błąd synchronizacji');
+                showToast(err && err.message ? err.message : 'Nie udało się zsynchronizować z Dyskiem Google');
+            } finally {
+                syncBtn.classList.remove('syncing');
+                syncBtn.disabled = false;
+            }
+        }
+
+        /* ==========================================================================
+           RENDEROWANIE WIDOKÓW
+           ========================================================================== */
+        function renderApp() {
+            updateHeaderLabel();
+            renderViewSwitcher();
+            renderCalendarBody();
+            renderSidebar();
+            renderCategoryFilters();
+        }
+
+        function updateHeaderLabel() {
+            const label = document.getElementById('currentPeriodLabel');
+            const y = state.currentDate.getFullYear();
+            const m = state.currentDate.getMonth();
+
+            if (state.view === 'month') {
+                label.textContent = `${MONTHS_PL[m]} ${y}`;
+            } else if (state.view === 'week') {
+                const start = getStartOfWeek(state.currentDate);
+                const end = new Date(start);
+                end.setDate(start.getDate() + 6);
+                if (start.getMonth() === end.getMonth()) {
+                    label.textContent = `${start.getDate()}–${end.getDate()} ${MONTHS_GENITIVE_PL[start.getMonth()]} ${y}`;
+                } else {
+                    label.textContent = `${start.getDate()} ${MONTHS_GENITIVE_PL[start.getMonth()].slice(0, 3)} – ${end.getDate()} ${MONTHS_GENITIVE_PL[end.getMonth()].slice(0, 3)} ${end.getFullYear()}`;
+                }
+            } else {
+                label.textContent = `${state.currentDate.getDate()} ${MONTHS_GENITIVE_PL[m]} ${y}`;
+            }
+        }
+
+        function renderViewSwitcher() {
+            document.querySelectorAll('.view-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.view === state.view);
+            });
+        }
+
+        function renderCalendarBody() {
+            const container = document.getElementById('calendarViewContainer');
+            if (state.view === 'month') renderMonthView(container);
+            else if (state.view === 'week') renderWeekView(container);
+            else renderDayView(container);
+        }
+
+        function renderMonthView(container) {
+            const year = state.currentDate.getFullYear();
+            const month = state.currentDate.getMonth();
+            const today = new Date();
+
+            const firstDayOfMonth = new Date(year, month, 1);
+            const startDayOfWeek = (firstDayOfMonth.getDay() + 6) % 7;
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+            let html = `
+                <div class="calendar-grid weekday-header">
+                    ${DAYS_SHORT_PL.map((day, idx) => `
+                        <div class="weekday-cell ${idx >= 5 ? 'weekend' : ''}">${day}</div>
+                    `).join('')}
+                </div>
+                <div class="calendar-grid days-grid">
+            `;
+
+            const totalCells = Math.ceil((startDayOfWeek + daysInMonth) / 7) * 7;
+
+            for (let i = 0; i < totalCells; i++) {
+                let cellDate;
+                let isCurrentMonth = true;
+
+                if (i < startDayOfWeek) {
+                    cellDate = new Date(year, month - 1, daysInPrevMonth - startDayOfWeek + i + 1);
+                    isCurrentMonth = false;
+                } else if (i >= startDayOfWeek + daysInMonth) {
+                    cellDate = new Date(year, month + 1, i - (startDayOfWeek + daysInMonth) + 1);
+                    isCurrentMonth = false;
+                } else {
+                    cellDate = new Date(year, month, i - startDayOfWeek + 1);
+                }
+
+                const isoDate = formatDateISO(cellDate);
+                const isToday = isSameDay(cellDate, today);
+                const isSelected = isSameDay(cellDate, state.selectedDate);
+                const dayEvents = getEventsForDate(cellDate);
+                const shift = getShiftForDate(cellDate);
+                const holidayName = getPolishHoliday(cellDate);
+                const isSunday = cellDate.getDay() === 0;
+
+                const cellClasses = [
+                    'day-cell',
+                    !isCurrentMonth ? 'other-month' : '',
+                    isCurrentMonth && holidayName ? 'is-holiday' : '',
+                    isCurrentMonth && !holidayName && shift && shift.tintClass ? shift.tintClass : '',
+                    isSelected ? 'is-selected' : ''
+                ].filter(Boolean).join(' ');
+
+                const numClasses = [
+                    'day-number',
+                    isToday ? 'today' : '',
+                    !isToday && (holidayName || (isSunday && isCurrentMonth)) ? 'holiday-text' : '',
+                    !isToday && !holidayName && isSelected ? 'selected-text' : ''
+                ].filter(Boolean).join(' ');
+
+                html += `
+                    <div data-date="${isoDate}" class="${cellClasses}">
+                        <div class="day-cell-top">
+                            <span class="${numClasses}">${cellDate.getDate()}</span>
+                            ${holidayName ? `<span class="holiday-tag ${!isCurrentMonth ? 'faded' : ''}" title="${holidayName}">Święto</span>` : ''}
+                        </div>
+
+                        ${holidayName ? `<div class="holiday-name ${!isCurrentMonth ? 'faded' : ''}" title="${holidayName}">${holidayName}</div>` : ''}
+
+                        <div class="cell-events-desktop">
+                            ${dayEvents.slice(0, 3).map(ev => {
+                                const cat = getCategoryObj(ev.category);
+                                return `
+                                    <div data-event-id="${ev.id}" class="event-pill event-pill-mini ${cat.pillClass}" title="${ev.time ? ev.time + ' - ' : ''}${ev.title}">
+                                        ${ev.time ? `<span style="opacity:0.75;font-weight:400;margin-right:3px;">${ev.time}</span>` : ''}${ev.title}
+                                    </div>
+                                `;
+                            }).join('')}
+                            ${dayEvents.length > 3 ? `<div class="more-events-label">+ ${dayEvents.length - 3} więcej</div>` : ''}
+                        </div>
+
+                        <div class="cell-events-mobile">
+                            ${dayEvents.slice(0, 4).map(ev => {
+                                const cat = getCategoryObj(ev.category);
+                                return `<span class="mobile-dot ${cat.dotClass}"></span>`;
+                            }).join('')}
+                        </div>
+
+                        ${shift ? `
+                            <span class="shift-badge-corner ${shift.badgeClass} ${!isCurrentMonth ? 'faded' : ''}" title="${shift.name}">
+                                ${shift.digit}
+                            </span>
+                        ` : ''}
+                    </div>
+                `;
+            }
+
+            html += `</div>`;
+            container.innerHTML = html;
+        }
+
+        function renderWeekView(container) {
+            const startOfWeek = getStartOfWeek(state.currentDate);
+            const today = new Date();
+            let html = `<div class="week-grid">`;
+
+            for (let i = 0; i < 7; i++) {
+                const dayDate = new Date(startOfWeek);
+                dayDate.setDate(startOfWeek.getDate() + i);
+
+                const iso = formatDateISO(dayDate);
+                const isToday = isSameDay(dayDate, today);
+                const isSelected = isSameDay(dayDate, state.selectedDate);
+                const events = getEventsForDate(dayDate);
+                const shift = getShiftForDate(dayDate);
+                const holidayName = getPolishHoliday(dayDate);
+
+                const colClasses = [
+                    'day-cell week-col',
+                    isSelected ? 'is-selected' : '',
+                    holidayName ? 'is-holiday' : (!holidayName && shift && shift.tintClass ? shift.tintClass : '')
+                ].filter(Boolean).join(' ');
+
+                html += `
+                    <div data-date="${iso}" class="${colClasses}">
+                        <div class="week-col-header">
+                            <div class="flex-center-gap" style="flex-direction: inherit;">
+                                <span style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:${i >= 5 || holidayName ? '#f43f5e' : 'var(--text-muted)'};">${DAYS_SHORT_PL[i]}</span>
+                                <span class="day-number ${isToday ? 'today' : holidayName ? 'holiday-text' : ''}" style="font-weight:700;">${dayDate.getDate()}</span>
+                            </div>
+                            ${shift ? `
+                                <div class="filter-chip ${shift.pillClass}" style="padding:0.15rem 0.45rem;font-size:0.68rem;">
+                                    <span class="${shift.badgeClass}" style="width:1rem;height:1rem;border-radius:0.25rem;display:inline-flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:800;">${shift.digit}</span>
+                                    <span>${shift.shortName}</span>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        ${holidayName ? `<div class="holiday-tag" style="width:100%;justify-content:center;height:auto;padding:0.25rem 0.4rem;margin-bottom:0.5rem;text-align:center;">${holidayName}</div>` : ''}
+
+                        <div style="display:flex;flex-direction:column;gap:0.45rem;flex:1;">
+                            ${events.length === 0 ? `<div class="text-xs-muted" style="text-align:center;padding:1rem 0;">Brak planów</div>` : events.map(ev => {
+                                const cat = getCategoryObj(ev.category);
+                                return `
+                                    <div data-event-id="${ev.id}" class="event-pill ${cat.pillClass}" style="padding:0.45rem;border-radius:0.65rem;border:1px solid;">
+                                        <div class="flex-center-gap" style="margin-bottom:0.15rem;">
+                                            <span class="dot-sm ${cat.dotClass}"></span>
+                                            <span style="font-size:0.68rem;font-weight:700;">${ev.time || 'Cały dzień'}</span>
+                                        </div>
+                                        <div style="font-size:0.75rem;font-weight:700;">${ev.title}</div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            html += `</div>`;
+            container.innerHTML = html;
+        }
+
+        function renderDayView(container) {
+            const events = getEventsForDate(state.currentDate);
+            const dayName = DAYS_FULL_PL[state.currentDate.getDay()];
+            const isToday = isSameDay(state.currentDate, new Date());
+            const shift = getShiftForDate(state.currentDate);
+            const holidayName = getPolishHoliday(state.currentDate);
+
+            container.innerHTML = `
+                <div class="day-view-wrap">
+                    <div class="day-view-top">
+                        <div class="flex-center-gap" style="flex-wrap:wrap;gap:0.6rem;">
+                            <span style="font-size:0.8rem;font-weight:700;padding:0.25rem 0.75rem;border-radius:9999px;${isToday ? 'background:var(--primary);color:#fff;' : 'background:var(--bg-subtle);'}">
+                                ${isToday ? 'Dzisiaj' : dayName}
+                            </span>
+                            ${holidayName ? `<span class="holiday-tag" style="height:auto;padding:0.25rem 0.7rem;border-radius:9999px;font-size:0.75rem;">${holidayName}</span>` : ''}
+                            ${shift ? `
+                                <span class="filter-chip ${shift.pillClass}" style="border-radius:9999px;">
+                                    <span class="${shift.badgeClass}" style="width:1.15rem;height:1.15rem;border-radius:9999px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;">${shift.digit}</span>
+                                    ${shift.name}
+                                </span>
+                            ` : ''}
+                            <span class="text-xs-muted">Liczba wydarzeń: <strong style="color:var(--text-main);">${events.length}</strong></span>
+                        </div>
+                        <button onclick="openModal(null, '${formatDateISO(state.currentDate)}')" style="font-size:0.85rem;font-weight:600;color:var(--primary-text);">
+                            + Dodaj wpis
+                        </button>
+                    </div>
+
+                    ${events.length === 0 ? `
+                        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:3rem 1rem;">
+                            <h4 style="font-size:1rem;font-weight:700;margin-bottom:0.35rem;">Brak zaplanowanych wydarzeń</h4>
+                            <p class="text-xs-muted" style="max-width:20rem;">Ten dzień jest wolny. Kliknij „+ Dodaj wpis”, aby zaplanować wydarzenie.</p>
+                        </div>
+                    ` : `
+                        <div style="display:flex;flex-direction:column;gap:0.75rem;max-width:42rem;">
+                            ${events.map(ev => {
+                                const cat = getCategoryObj(ev.category);
+                                return `
+                                    <div data-event-id="${ev.id}" class="event-pill ${cat.pillClass}" style="padding:1rem;border-radius:0.9rem;border:1px solid;cursor:pointer;">
+                                        <div class="flex-center-gap" style="margin-bottom:0.25rem;">
+                                            <span class="dot-sm ${cat.dotClass}"></span>
+                                            <span style="font-size:0.72rem;font-weight:700;text-transform:uppercase;">${cat.name}</span>
+                                            ${ev.time ? `<span style="font-size:0.75rem;opacity:0.8;">• ${ev.time}</span>` : ''}
+                                        </div>
+                                        <h4 style="font-size:1rem;font-weight:700;">${ev.title}</h4>
+                                        ${ev.description ? `<p style="font-size:0.85rem;margin-top:0.35rem;opacity:0.9;white-space:pre-line;">${ev.description}</p>` : ''}
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        function renderSidebar() {
+            const dayNameEl = document.getElementById('sidebarDayName');
+            const fullDateEl = document.getElementById('sidebarFullDate');
+            const shiftControlEl = document.getElementById('sidebarShiftControl');
+            const listEl = document.getElementById('sidebarEventsList');
+
+            const d = state.selectedDate;
+            const iso = formatDateISO(d);
+            const isToday = isSameDay(d, new Date());
+            dayNameEl.textContent = isToday ? `Dzisiaj • ${DAYS_FULL_PL[d.getDay()]}` : DAYS_FULL_PL[d.getDay()];
+            fullDateEl.textContent = `${d.getDate()} ${MONTHS_GENITIVE_PL[d.getMonth()]} ${d.getFullYear()}`;
+
+            const activeShift = getShiftForDate(d);
+            const holidayName = getPolishHoliday(d);
+            const hasOverride = Object.prototype.hasOwnProperty.call(state.shiftOverrides, iso);
+            const currentCode = hasOverride ? state.shiftOverrides[iso] : 'auto';
+
+            if (state.showShifts || holidayName) {
+                shiftControlEl.classList.remove('hidden');
+                shiftControlEl.innerHTML = `
+                    ${holidayName ? `
+                        <div class="holiday-tag" style="width:100%;height:auto;padding:0.4rem 0.6rem;margin-bottom:0.6rem;font-size:0.75rem;">
+                            ● ${holidayName}
+                        </div>
+                    ` : ''}
+                    ${state.showShifts ? `
+                        <div class="flex-between" style="gap:0.5rem;">
+                            <span class="text-xs-muted" style="font-weight:700;text-transform:uppercase;font-size:0.68rem;">Twoja zmiana:</span>
+                            ${activeShift ? `
+                                <span class="filter-chip ${activeShift.pillClass}" style="padding:0.2rem 0.5rem;">
+                                    <span class="${activeShift.badgeClass}" style="width:1rem;height:1rem;border-radius:0.25rem;display:inline-flex;align-items:center;justify-content:center;font-size:0.68rem;font-weight:800;">${activeShift.digit}</span>
+                                    ${activeShift.name}
+                                </span>
+                            ` : `
+                                <span class="text-xs-muted" style="font-weight:600;">${holidayName ? 'Dzień ustawowo wolny' : 'Wolne (Weekend)'}</span>
+                            `}
+                        </div>
+                        <div class="shift-override-row">
+                            <span class="text-xs-muted" style="margin-right:auto;font-size:0.7rem;">Zmień dzień:</span>
+                            <button type="button" onclick="setShiftOverride('${iso}', '1')" title="1 - Ranna" class="override-btn ${currentCode === '1' ? 'shift-1-badge' : 'shift-1-pill'}">1</button>
+                            <button type="button" onclick="setShiftOverride('${iso}', '2')" title="2 - Popołudniowa" class="override-btn ${currentCode === '2' ? 'shift-2-badge' : 'shift-2-pill'}">2</button>
+                            <button type="button" onclick="setShiftOverride('${iso}', '3')" title="3 - Nocna" class="override-btn ${currentCode === '3' ? 'shift-3-badge' : 'shift-3-pill'}">3</button>
+                            <button type="button" onclick="setShiftOverride('${iso}', 'off')" title="W - Wolne" class="override-btn shift-off-pill">W</button>
+                            ${hasOverride ? `<button type="button" onclick="setShiftOverride('${iso}', 'auto')" class="override-btn" style="color:var(--primary-text);font-size:0.68rem;">Auto</button>` : ''}
+                        </div>
+                    ` : ''}
+                `;
+            } else {
+                shiftControlEl.classList.add('hidden');
+            }
+
+            const events = getEventsForDate(d);
+            if (events.length === 0) {
+                listEl.innerHTML = `
+                    <div style="padding:1.75rem 1rem;text-align:center;border-radius:0.75rem;border:1px dashed var(--border-color);">
+                        <p class="text-xs-muted" style="font-weight:600;">Brak wydarzeń tego dnia</p>
+                        <button onclick="openModal(null, '${iso}')" style="margin-top:0.4rem;font-size:0.75rem;font-weight:700;color:var(--primary-text);">
+                            + Zaplanuj coś teraz
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = events.map(ev => {
+                const cat = getCategoryObj(ev.category);
+                return `
+                    <div data-event-id="${ev.id}" class="event-pill side-event-card">
+                        <div class="flex-between" style="gap:0.5rem;">
+                            <div class="flex-center-gap">
+                                <span class="dot-sm ${cat.dotClass}"></span>
+                                <span style="font-size:0.75rem;font-weight:700;">${cat.name}</span>
+                            </div>
+                            ${ev.time ? `<span style="font-size:0.72rem;font-weight:600;padding:0.1rem 0.45rem;border-radius:0.4rem;background:var(--bg-card);">${ev.time}</span>` : ''}
+                        </div>
+                        <h4 style="font-size:0.875rem;font-weight:700;margin-top:0.35rem;">${ev.title}</h4>
+                        ${ev.description ? `<p class="text-xs-muted" style="margin-top:0.2rem;">${ev.description}</p>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderCategoryFilters() {
+            const container = document.getElementById('categoryFilters');
+            const resetBtn = document.getElementById('resetFilterBtn');
+            resetBtn.classList.toggle('hidden', !state.selectedCategoryFilter);
+
+            container.innerHTML = CATEGORIES.map(cat => {
+                const isSelected = state.selectedCategoryFilter === cat.id;
+                return `
+                    <button data-filter-cat="${cat.id}" class="filter-cat-btn filter-chip ${cat.pillClass} ${isSelected ? 'active' : ''}">
+                        <span class="dot-sm ${cat.dotClass}" style="${isSelected ? 'background:#fff;' : ''}"></span>
+                        ${cat.name}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderModalCategories() {
+            const container = document.getElementById('modalCategorySelector');
+            container.innerHTML = CATEGORIES.map(cat => {
+                const isSelected = state.modalSelectedCategory === cat.id;
+                return `
+                    <button type="button" data-modal-cat="${cat.id}" class="modal-cat-btn ${isSelected ? 'selected' : ''}">
+                        <span class="dot-sm ${cat.dotClass}"></span>
+                        <span>${cat.name}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function openModal(eventId = null, defaultDateISO = null) {
+            if (state.isReadOnly && !eventId) {
+                showToast('W trybie podglądu nie można dodawać wpisów');
+                return;
+            }
+            const modal = document.getElementById('eventModal');
+            const titleEl = document.getElementById('modalTitle');
+            const deleteBtn = document.getElementById('deleteEventBtn');
+            const saveBtn = document.querySelector('#eventForm button[type="submit"]');
+            const form = document.getElementById('eventForm');
+
+            form.reset();
+
+            if (eventId) {
+                const ev = state.events.find(e => e.id === eventId);
+                if (!ev) return;
+                titleEl.textContent = state.isReadOnly ? 'Podgląd wydarzenia' : 'Edytuj wydarzenie';
+                document.getElementById('eventId').value = ev.id;
+                document.getElementById('eventTitle').value = ev.title;
+                document.getElementById('eventDate').value = ev.date;
+                document.getElementById('eventTime').value = ev.time || '';
+                document.getElementById('eventDescription').value = ev.description || '';
+                state.modalSelectedCategory = getCategoryObj(ev.category).id;
+                deleteBtn.classList.toggle('hidden', state.isReadOnly);
+                saveBtn.classList.toggle('hidden', state.isReadOnly);
+            } else {
+                titleEl.textContent = 'Nowe wydarzenie';
+                document.getElementById('eventId').value = '';
+                document.getElementById('eventDate').value = defaultDateISO || formatDateISO(state.selectedDate);
+                state.modalSelectedCategory = 'special';
+                deleteBtn.classList.add('hidden');
+                saveBtn.classList.remove('hidden');
+            }
+
+            ['eventTitle', 'eventDate', 'eventTime', 'eventDescription'].forEach(id => {
+                document.getElementById(id).disabled = state.isReadOnly;
+            });
+
+            renderModalCategories();
+            modal.classList.remove('hidden');
+            if (!state.isReadOnly) setTimeout(() => document.getElementById('eventTitle').focus(), 50);
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('eventModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        let toastTimeout = null;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toastMessage');
+            if (!toast || !msgEl) return;
+            msgEl.textContent = message;
+            toast.classList.add('show');
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toast.classList.remove('show'), 2800);
+        }
+
+        function applyTheme(isDark) {
+            const root = document.documentElement;
+            if (isDark) {
+                root.classList.add('dark');
+                root.classList.remove('light');
+            } else {
+                root.classList.remove('dark');
+                root.classList.add('light');
+            }
+        }
+
+        function initTheme() {
+            try {
+                const saved = localStorage.getItem('pl_calendar_theme_v1');
+                if (saved === 'dark') { applyTheme(true); return; }
+                if (saved === 'light') { applyTheme(false); return; }
+            } catch (e) {}
+            const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            applyTheme(prefersDark);
+        }
+
+        function toggleTheme() {
+            const isDark = !document.documentElement.classList.contains('dark');
+            applyTheme(isDark);
+            try { localStorage.setItem('pl_calendar_theme_v1', isDark ? 'dark' : 'light'); } catch (e) {}
+            showToast(isDark ? 'Włączono motyw ciemny' : 'Włączono motyw jasny');
+        }
+
+        function encodeSharePayload() {
+            const compactPayload = {
+                v: 1,
+                s: state.showShifts ? 1 : 0,
+                o: state.shiftOverrides,
+                e: state.events.map(ev => ({
+                    t: ev.title,
+                    d: ev.date,
+                    h: ev.time || '',
+                    c: getCategoryObj(ev.category).id,
+                    n: ev.description || ''
+                }))
+            };
+            const bytes = new TextEncoder().encode(JSON.stringify(compactPayload));
+            let binary = '';
+            for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        function tryLoadSharedFromHash() {
+            const hash = window.location.hash || '';
+            const match = hash.match(/#share=([A-Za-z0-9\-_]+)/);
+            if (!match) return false;
+
+            try {
+                let b64 = match[1].replace(/-/g, '+').replace(/_/g, '/');
+                while (b64.length % 4) b64 += '=';
+                const binary = atob(b64);
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                const data = JSON.parse(new TextDecoder().decode(bytes));
+
+                state.isReadOnly = true;
+                if (typeof data.s === 'number') state.showShifts = data.s === 1;
+                if (data.o && typeof data.o === 'object') state.shiftOverrides = data.o;
+                if (Array.isArray(data.e)) {
+                    state.events = data.e.map((item, idx) => ({
+                        id: 'shared-' + idx,
+                        title: String(item.t || 'Wydarzenie'),
+                        date: String(item.d || formatDateISO(new Date())),
+                        time: String(item.h || ''),
+                        category: String(item.c || 'work'),
+                        description: String(item.n || '')
+                    }));
+                }
+                return true;
+            } catch (e) {
+                console.error(e);
+                return false;
+            }
+        }
+
+        function buildShareUrl() {
+            const encoded = encodeSharePayload();
+            const baseUrl = window.location.href.split('#')[0];
+            return `${baseUrl}#share=${encoded}`;
+        }
+
+        function buildTextSummary() {
+            const lines = ['ROZPISKA ZMIAN I WYDARZEŃ'];
+            const upcoming = [...state.events].sort((a, b) => a.date.localeCompare(b.date));
+            if (upcoming.length > 0) {
+                lines.push('\nZaplanowane wydarzenia / starty:');
+                upcoming.slice(0, 15).forEach(ev => {
+                    const shift = getShiftForDate(parseDateISO(ev.date));
+                    const shiftTag = shift ? ` [Zmiana ${shift.digit}: ${shift.shortName}]` : '';
+                    lines.push(`• ${ev.date}${ev.time ? ' ' + ev.time : ''} – ${ev.title}${shiftTag}`);
+                });
+            }
+            const todayShift = getShiftForDate(new Date());
+            if (todayShift) {
+                lines.push(`\nDzisiaj (${formatDateISO(new Date())}): Zmiana ${todayShift.digit} (${todayShift.name})`);
+            }
+            return lines.join('\n');
+        }
+
+        function copyTextToClipboard(text, successMsg) {
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+            } else {
+                fallbackCopy(text, successMsg);
+            }
+        }
+
+        function fallbackCopy(text, successMsg) {
+            const helper = document.createElement('textarea');
+            helper.value = text;
+            helper.style.position = 'fixed';
+            helper.style.opacity = '0';
+            document.body.appendChild(helper);
+            helper.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg);
+            } catch (err) {
+                showToast('Zaznacz link ręcznie i skopiuj');
+            }
+            document.body.removeChild(helper);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            loadEvents();
+            const loadedFromShare = tryLoadSharedFromHash();
+
+            const readonlyBanner = document.getElementById('readonlyBanner');
+            if (state.isReadOnly) {
+                readonlyBanner.classList.remove('hidden');
+                document.getElementById('openAddModalBtn').classList.add('hidden');
+                document.getElementById('sidebarAddBtn').classList.add('hidden');
+                if (loadedFromShare) showToast('Otwarto udostępniony kalendarz w trybie podglądu');
+            }
+
+            document.getElementById('exitReadonlyBtn').addEventListener('click', () => {
+                history.replaceState(null, '', window.location.pathname + window.location.search);
+                state.isReadOnly = false;
+                readonlyBanner.classList.add('hidden');
+                document.getElementById('openAddModalBtn').classList.remove('hidden');
+                document.getElementById('sidebarAddBtn').classList.remove('hidden');
+                loadEvents();
+                renderApp();
+                showToast('Wrócono do Twojego lokalnego kalendarza');
+            });
+
+            // Synchronizacja z Dyskiem Google
+            document.getElementById('syncDriveBtn').addEventListener('click', syncWithGoogleDrive);
+
+            const syncConfigModal = document.getElementById('syncConfigModal');
+            document.getElementById('openSyncConfigBtn').addEventListener('click', () => {
+                document.getElementById('googleClientIdInput').value = state.googleClientId || '';
+                syncConfigModal.classList.remove('hidden');
+            });
+            document.getElementById('closeSyncConfigBtn').addEventListener('click', () => syncConfigModal.classList.add('hidden'));
+            document.getElementById('cancelSyncConfigBtn').addEventListener('click', () => syncConfigModal.classList.add('hidden'));
+            syncConfigModal.addEventListener('click', (e) => {
+                if (e.target.id === 'syncConfigModal') syncConfigModal.classList.add('hidden');
+            });
+
+            document.getElementById('clearClientIdBtn').addEventListener('click', () => {
+                state.googleClientId = '';
+                state.googleAccessToken = null;
+                document.getElementById('googleClientIdInput').value = '';
+                try { localStorage.removeItem('pl_calendar_gdrive_client_id_v1'); } catch (e) {}
+                updateSyncStatusUI('Offline • Dysk Google');
+                showToast('Usunięto Google Client ID');
+            });
+
+            document.getElementById('syncConfigForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const val = document.getElementById('googleClientIdInput').value.trim();
+                state.googleClientId = val;
+                state.googleAccessToken = null;
+                try { localStorage.setItem('pl_calendar_gdrive_client_id_v1', val); } catch (err) {}
+                syncConfigModal.classList.add('hidden');
+                if (val) syncWithGoogleDrive();
+            });
+
+            // Udostępnianie
+            const shareModal = document.getElementById('shareModal');
+            document.getElementById('shareCoachBtn').addEventListener('click', () => {
+                const url = buildShareUrl();
+                const input = document.getElementById('shareLinkInput');
+                const note = document.getElementById('shareSizeNote');
+                input.value = url;
+                note.textContent = url.length > 4000
+                    ? 'Uwaga: przy bardzo dużej liczbie wydarzeń niektóre komunikatory mogą skracać długie linki – użyj wtedy przycisku kopiowania rozpiski.'
+                    : 'Link zawiera aktualny stan Twoich zmian i wydarzeń na moment wygenerowania.';
+                shareModal.classList.remove('hidden');
+            });
+            document.getElementById('closeShareModalBtn').addEventListener('click', () => shareModal.classList.add('hidden'));
+            shareModal.addEventListener('click', (e) => {
+                if (e.target.id === 'shareModal') shareModal.classList.add('hidden');
+            });
+            document.getElementById('copyShareLinkBtn').addEventListener('click', () => {
+                copyTextToClipboard(document.getElementById('shareLinkInput').value, 'Skopiowano link do podglądu dla trenera');
+            });
+            document.getElementById('copySummaryBtn').addEventListener('click', () => {
+                copyTextToClipboard(buildTextSummary(), 'Skopiowano rozpiskę zmian i wydarzeń');
+            });
+
+            const toggleShiftsCheckbox = document.getElementById('toggleShiftsCheckbox');
+            toggleShiftsCheckbox.checked = state.showShifts;
+            toggleShiftsCheckbox.addEventListener('change', (e) => {
+                state.showShifts = e.target.checked;
+                saveShiftSettings();
+                renderApp();
+                showToast(state.showShifts ? 'Włączono widok grafiku 3-zmianowego' : 'Ukryto oznaczenia zmian');
+            });
+
+            renderApp();
+
+            document.getElementById('prevBtn').addEventListener('click', () => {
+                if (state.view === 'month') state.currentDate.setMonth(state.currentDate.getMonth() - 1);
+                else if (state.view === 'week') state.currentDate.setDate(state.currentDate.getDate() - 7);
+                else {
+                    state.currentDate.setDate(state.currentDate.getDate() - 1);
+                    state.selectedDate = new Date(state.currentDate);
+                }
+                renderApp();
+            });
+
+            document.getElementById('nextBtn').addEventListener('click', () => {
+                if (state.view === 'month') state.currentDate.setMonth(state.currentDate.getMonth() + 1);
+                else if (state.view === 'week') state.currentDate.setDate(state.currentDate.getDate() + 7);
+                else {
+                    state.currentDate.setDate(state.currentDate.getDate() + 1);
+                    state.selectedDate = new Date(state.currentDate);
+                }
+                renderApp();
+            });
+
+            document.getElementById('todayBtn').addEventListener('click', () => {
+                state.currentDate = new Date();
+                state.selectedDate = new Date();
+                renderApp();
+            });
+
+            document.querySelectorAll('.view-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.view = btn.dataset.view;
+                    if (state.view === 'day') state.currentDate = new Date(state.selectedDate);
+                    renderApp();
+                });
+            });
+
+            document.getElementById('calendarViewContainer').addEventListener('click', (e) => {
+                const eventPill = e.target.closest('.event-pill');
+                if (eventPill) {
+                    e.stopPropagation();
+                    openModal(eventPill.dataset.eventId);
+                    return;
+                }
+                const dayCell = e.target.closest('.day-cell');
+                if (dayCell && dayCell.dataset.date) {
+                    const clickedDate = parseDateISO(dayCell.dataset.date);
+                    state.selectedDate = clickedDate;
+                    if (clickedDate.getMonth() !== state.currentDate.getMonth() && state.view === 'month') {
+                        state.currentDate = new Date(clickedDate);
+                    }
+                    renderApp();
+                }
+            });
+
+            document.getElementById('calendarViewContainer').addEventListener('dblclick', (e) => {
+                const dayCell = e.target.closest('.day-cell');
+                if (dayCell && dayCell.dataset.date) openModal(null, dayCell.dataset.date);
+            });
+
+            document.getElementById('sidebarEventsList').addEventListener('click', (e) => {
+                const eventPill = e.target.closest('.event-pill');
+                if (eventPill) openModal(eventPill.dataset.eventId);
+            });
+
+            document.getElementById('categoryFilters').addEventListener('click', (e) => {
+                const btn = e.target.closest('.filter-cat-btn');
+                if (!btn) return;
+                const catId = btn.dataset.filterCat;
+                state.selectedCategoryFilter = state.selectedCategoryFilter === catId ? null : catId;
+                renderApp();
+            });
+
+            document.getElementById('resetFilterBtn').addEventListener('click', () => {
+                state.selectedCategoryFilter = null;
+                renderApp();
+            });
+
+            document.getElementById('openAddModalBtn').addEventListener('click', () => openModal());
+            document.getElementById('sidebarAddBtn').addEventListener('click', () => openModal(null, formatDateISO(state.selectedDate)));
+            document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+            document.getElementById('cancelModalBtn').addEventListener('click', closeModal);
+
+            document.getElementById('eventModal').addEventListener('click', (e) => {
+                if (e.target.id === 'eventModal') closeModal();
+            });
+
+            document.getElementById('modalCategorySelector').addEventListener('click', (e) => {
+                const btn = e.target.closest('.modal-cat-btn');
+                if (!btn) return;
+                state.modalSelectedCategory = btn.dataset.modalCat;
+                renderModalCategories();
+            });
+
+            document.getElementById('eventForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const id = document.getElementById('eventId').value;
+                const title = document.getElementById('eventTitle').value.trim();
+                const date = document.getElementById('eventDate').value;
+                const time = document.getElementById('eventTime').value;
+                const description = document.getElementById('eventDescription').value.trim();
+                if (!title || !date) return;
+
+                const nowTs = Date.now();
+                if (id) {
+                    const idx = state.events.findIndex(ev => ev.id === id);
+                    if (idx !== -1) {
+                        state.events[idx] = { ...state.events[idx], title, date, time, category: state.modalSelectedCategory, description, updatedAt: nowTs };
+                        showToast('Zaktualizowano wydarzenie');
+                    }
+                } else {
+                    state.events.push({
+                        id: 'ev-' + nowTs,
+                        title,
+                        date,
+                        time,
+                        category: state.modalSelectedCategory,
+                        description,
+                        updatedAt: nowTs
+                    });
+                    showToast('Dodano nowe wydarzenie');
+                }
+
+                state.selectedDate = parseDateISO(date);
+                state.currentDate = parseDateISO(date);
+                if (id && state.deletedEvents[id]) {
+                    delete state.deletedEvents[id];
+                }
+                saveEvents(true);
+                closeModal();
+                renderApp();
+            });
+
+            document.getElementById('deleteEventBtn').addEventListener('click', () => {
+                const id = document.getElementById('eventId').value;
+                if (!id) return;
+                const deletedAt = Date.now();
+                state.deletedEvents[id] = deletedAt;
+                state.events = state.events.filter(ev => ev.id !== id);
+                state.lastUpdatedAt = deletedAt;
+                saveEvents(false);
+                closeModal();
+                renderApp();
+                showToast('Wydarzenie zostało usunięte');
+            });
+
+            const searchInput = document.getElementById('searchInput');
+            const searchResults = document.getElementById('searchResults');
+            const clearSearchBtn = document.getElementById('clearSearchBtn');
+
+            searchInput.addEventListener('input', (e) => {
+                const query = e.target.value.trim().toLowerCase();
+                if (!query) {
+                    searchResults.classList.add('hidden');
+                    clearSearchBtn.classList.add('hidden');
+                    return;
+                }
+
+                clearSearchBtn.classList.remove('hidden');
+                const matches = state.events.filter(ev =>
+                    ev.title.toLowerCase().includes(query) ||
+                    (ev.description && ev.description.toLowerCase().includes(query))
+                ).sort((a, b) => a.date.localeCompare(b.date));
+
+                if (matches.length === 0) {
+                    searchResults.innerHTML = `<div class="text-xs-muted" style="padding:1rem;text-align:center;">Brak wyników dla „${e.target.value}”</div>`;
+                } else {
+                    searchResults.innerHTML = matches.map(ev => {
+                        const cat = getCategoryObj(ev.category);
+                        const d = parseDateISO(ev.date);
+                        const dateFormatted = `${d.getDate()} ${MONTHS_GENITIVE_PL[d.getMonth()]} ${d.getFullYear()}`;
+                        return `
+                            <div data-search-date="${ev.date}" class="search-result-item">
+                                <div class="flex-center-gap">
+                                    <span class="dot-sm ${cat.dotClass}"></span>
+                                    <div>
+                                        <div style="font-size:0.875rem;font-weight:700;">${ev.title}</div>
+                                        <div class="text-xs-muted">${dateFormatted} ${ev.time ? '• ' + ev.time : ''}</div>
+                                    </div>
+                                </div>
+                                <span class="text-xs-muted">↗</span>
+                            </div>
+                        `;
+                    }).join('');
+                }
+                searchResults.classList.remove('hidden');
+            });
+
+            searchResults.addEventListener('click', (e) => {
+                const item = e.target.closest('.search-result-item');
+                if (!item) return;
+                const d = parseDateISO(item.dataset.searchDate);
+                state.selectedDate = d;
+                state.currentDate = new Date(d);
+                searchResults.classList.add('hidden');
+                renderApp();
+            });
+
+            clearSearchBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                searchResults.classList.add('hidden');
+                clearSearchBtn.classList.add('hidden');
+                searchInput.focus();
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+                    searchResults.classList.add('hidden');
+                }
+            });
+
+            document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+
+            document.getElementById('downloadHtmlBtn').addEventListener('click', () => {
+                try {
+                    const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+                    const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = 'kalendarz.html';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    showToast('Pobrano plik kalendarz.html');
+                } catch (err) {
+                    showToast('Skopiuj kod z edytora i zapisz jako kalendarz.html');
+                }
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeModal();
+                    shareModal.classList.add('hidden');
+                    syncConfigModal.classList.add('hidden');
+                    searchResults.classList.add('hidden');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
